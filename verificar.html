@@ -1,98 +1,117 @@
 <!doctype html>
 <html lang="pt-BR">
 <head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="robots" content="noindex,nofollow">
-<meta name="referrer" content="no-referrer">
-<title>Verificar conexão — MaxStreamTV</title>
-<style>
-:root{font-family:system-ui,-apple-system,Segoe UI,Arial,sans-serif;color-scheme:dark}
-*{box-sizing:border-box}
-body{margin:0;background:#0d1624;color:#edf3fc;line-height:1.55}
-main{width:min(600px,100%);margin:auto;padding:25px 16px 50px}
-h1{font-size:1.75rem;line-height:1.2;margin:0 0 10px}
-h2{font-size:1.12rem;margin:0 0 14px}
-p{margin:0 0 12px}
-.small{font-size:.91rem;color:#bac9dd}
-.card{padding:20px;margin:15px 0;background:#17263d;border:1px solid #37516f;border-radius:14px}
-button{border:0;border-radius:9px;background:#69cbec;color:#091525;font-weight:700;font-size:1rem;padding:13px 17px;cursor:pointer}
-button.secondary{background:#2c4566;border:1px solid #526b8f;color:#edf3fc}
-button:disabled{cursor:wait;opacity:.55}
-.line{display:flex;justify-content:space-between;align-items:center;gap:15px;border-top:1px solid #34485f;padding:14px 0}
-.line:first-of-type{border-top:0}
-.line span:first-child{min-width:0;overflow-wrap:anywhere}
-.state{font-weight:700;max-width:46%;text-align:right}
-.ok{color:#94e9ae}.bad{color:#ffb7a4}.warn{color:#ffe09c}
-#result{font-size:1.05rem;font-weight:700}
-#technical{white-space:pre-wrap;overflow-wrap:anywhere;font:12px/1.55 ui-monospace,SFMono-Regular,Consolas,monospace}
-summary{cursor:pointer;font-weight:650}
-</style>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex,nofollow">
+  <meta name="referrer" content="no-referrer">
+  <title>Verificar servidor — MaxStreamTV</title>
+  <style>
+    :root{font-family:system-ui,-apple-system,"Segoe UI",Arial,sans-serif;color-scheme:dark}
+    *{box-sizing:border-box}
+    body{margin:0;min-height:100vh;display:grid;place-items:center;background:#0d1624;color:#edf3fc}
+    main{width:min(460px,100%);padding:24px 16px}
+    #results{margin-top:0;background:#18283f;border:1px solid #344d6c;border-radius:14px;padding:8px 18px 16px}
+    #results[hidden]{display:none}
+    .line{display:flex;gap:18px;align-items:center;justify-content:space-between;padding:16px 0;border-bottom:1px solid #354b65}
+    .line strong{display:block;font-size:.95rem}
+    .line small{color:#bbcbdf;font-size:.84rem}
+    .state{text-align:right;font-size:.9rem;font-weight:750;overflow-wrap:anywhere;max-width:55%}
+    .ok{color:#9aebad}.fail{color:#ffc1ab}.unknown{color:#ffe3a1}
+    #summary{margin:16px 0 4px;font-weight:750;font-size:1rem}
+    #detail{font-size:.9rem;color:#c8d6e8;line-height:1.5;margin:8px 0 0}
+  </style>
 </head>
-<body><main>
-<h1>Verificar conexão MaxStreamTV</h1>
-<p class="small">Este teste compara o acesso com e sem o domínio próprio, usando a internet deste celular.</p>
-<div class="card">
-<p><strong>Conecte ao Wi-Fi onde o aplicativo não funciona e desligue os dados móveis.</strong></p>
-<button id="start">Verificar servidor</button>
-<p id="setup" class="small" role="status"></p>
-</div>
-<div class="card" aria-live="polite">
-<h2>Resultados</h2>
-<div class="line"><span><strong>Com domínio</strong><br><span class="small">maxstreamtv.top</span></span><span id="domain" class="state">Não testado</span></div>
-<div class="line"><span><strong>Sem domínio próprio</strong><br><span class="small">workers.dev (Cloudflare)</span></span><span id="worker" class="state">Não testado</span></div>
-<p id="result">Clique em Verificar servidor.</p>
-<p id="explanation" class="small"></p>
-<button id="copy" class="secondary" disabled>Copiar resultado</button>
-<p id="copy-status" class="small"></p>
-</div>
-<details class="card"><summary>Ver detalhes técnicos</summary><pre id="technical">Sem testes.</pre></details>
-<p class="small"><strong>Importante:</strong> ambos os links usam a Cloudflare; o segundo apenas evita o domínio maxstreamtv.top. Uma falha não confirma sozinha bloqueio de DNS ou instabilidade regional. A página não pede usuário nem senha.</p>
+<body>
+<main>
+  <section id="results" aria-live="polite">
+    <div class="line"><span><strong>Com domínio</strong><small>maxstreamtv.top</small></span><span id="domain" class="state">—</span></div>
+    <div class="line"><span><strong>Sem domínio</strong><small>workers.dev</small></span><span id="worker" class="state">—</span></div>
+    <p id="summary"></p>
+    <p id="detail"></p>
+  </section>
 </main>
 <script>
-(()=>{'use strict';
-const DOMAIN='https://maxstreamtv.top/verificarservidor';
-// CONFIGURACAO: substitua apenas o endereco abaixo antes de publicar no GitHub Pages.
-const WORKERS_DEV='https://SEU-WORKER.SUA-CONTA.workers.dev/verificarservidor';
-const $=id=>document.getElementById(id);
-const configured=()=>/^https:\/\/[a-z0-9-]+\.[a-z0-9-]+\.workers\.dev\/verificarservidor\/?$/i.test(WORKERS_DEV) && !WORKERS_DEV.includes('SEU-WORKER');
-let report='';
-function printState(id,obj){const e=$(id);e.className='state '+(obj.state==='ok'?'ok':obj.state==='http'?'bad':'warn');e.textContent=obj.state==='ok'?'SERVIDOR OK':obj.state==='http'?'ERRO HTTP '+obj.code:obj.state==='wrong'?'Resposta inesperada':obj.state==='timeout'?'Sem resposta (tempo esgotado)':'Não foi possível confirmar';}
-async function probe(url){
- const controller=new AbortController();const timer=setTimeout(()=>controller.abort(),10000);
- try {
-   const response=await fetch(url+'?diag='+Date.now(),{method:'GET',mode:'cors',credentials:'omit',cache:'no-store',signal:controller.signal});
-   if(!response.ok)return{state:'http',code:response.status};
-   const body=(await response.text()).trim();
-   return body==='SERVIDOR OK'?{state:'ok'}:{state:'wrong'};
- }catch(e){return{state:e?.name==='AbortError'?'timeout':'unreadable'};}
- finally{clearTimeout(timer);}
-}
-function interpret(a,b){
- if(a.state==='ok'&&b.state==='ok')return ['Servidor acessível pelos dois endereços','O Worker respondeu pelo domínio e por workers.dev neste Wi-Fi. Se o aplicativo falhar, investigar a URL da lista, autenticação, regras específicas da rota ou o aplicativo.'];
- if(a.state!=='ok'&&b.state==='ok')return ['Problema específico no acesso ao domínio','O Worker respondeu em workers.dev, mas não pelo seu domínio. Investigue DNS do domínio, filtro da operadora, regras de segurança e configuração HTTPS. Isto não prova bloqueio de DNS.'];
- if(a.state==='ok'&&b.state!=='ok')return ['Domínio acessível; endereço alternativo falhou','O MaxStreamTV respondeu pelo domínio. Verifique se o endereço workers.dev está correto, habilitado ou com restrições próprias.'];
- return ['Ambos os acessos falharam ou não puderam ser confirmados','Pode existir problema de conexão, operadora, DNS, rota até a Cloudflare ou indisponibilidade do Worker. Se o navegador não conseguiu ler a resposta, a causa não pode ser determinada apenas por este teste.'];
-}
-async function run(){
- if(!configured()){$('setup').textContent='O endereço workers.dev ainda não foi configurado pelo responsável.';return;}
- $('start').disabled=true;$('copy').disabled=true;$('setup').textContent='Testando a partir deste aparelho…';
- $('domain').textContent='Testando…';$('worker').textContent='Testando…';
- try{
-   const [a,b]=await Promise.all([probe(DOMAIN),probe(WORKERS_DEV)]);
-   printState('domain',a);printState('worker',b);
-   const [title,explanation]=interpret(a,b);$('result').textContent=title;$('explanation').textContent=explanation;
-   report=['MAXSTREAMTV — TESTE DE CONEXÃO','Data/hora: '+new Date().toLocaleString('pt-BR'),
-     'Com domínio: '+$('domain').textContent,'workers.dev: '+$('worker').textContent,
-     'Resultado: '+title,'Detalhe: '+explanation,
-     'Aviso: este teste não confirma sozinho bloqueio de DNS ou instabilidade da Cloudflare.'].join('\n');
-   $('technical').textContent=report;$('copy').disabled=false;$('setup').textContent='Teste concluído neste dispositivo.';
- }catch{$('result').textContent='Não foi possível concluir o teste.';}
- finally{$('start').disabled=false;}
-}
-$('start').addEventListener('click',run);
-$('copy').addEventListener('click',async()=>{try{await navigator.clipboard.writeText(report);$('copy-status').textContent='Copiado! Envie o resultado ao responsável.';}catch{$('copy-status').textContent='Abra Ver detalhes técnicos e copie o texto manualmente.';}});
-if(!configured()){$('setup').textContent='Configuração pendente: definir o endereço real workers.dev antes de publicar.';}
+(() => {
+  'use strict';
+  const DOMAIN = 'https://maxstreamtv.top/verificarservidor';
+  // Antes de publicar, configure abaixo o endereco workers.dev REAL deste Worker.
+  const WORKERS_DEV='https://iptv-gateway-ac3a013b9b283ff8.suportefull01.workers.dev/verificarservidor';
+  const $ = id => document.getElementById(id);
+  function configured() {
+    return /^https:\/\/[a-z0-9-]+\.[a-z0-9-]+\.workers\.dev\/verificarservidor\/?$/i.test(WORKERS_DEV)
+      && !WORKERS_DEV.includes('SEU-WORKER');
+  }
+  function show(id, value) {
+    const el = $(id);
+    el.textContent = value.state === 'ok' ? 'SERVIDOR OK'
+      : value.state === 'http' ? 'HTTP ' + value.code
+      : value.state === 'timeout' ? 'Sem resposta'
+      : value.state === 'wrong' ? 'Resposta inesperada'
+      : 'Não acessível';
+    el.className = 'state ' + (value.state === 'ok' ? 'ok' : value.state === 'http' || value.state === 'wrong' ? 'fail' : 'unknown');
+  }
+  async function probe(url) {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 10000);
+    try {
+      const response = await fetch(url + '?diag=' + Date.now(), {
+        method:'GET', mode:'cors', credentials:'omit', cache:'no-store', signal:controller.signal
+      });
+      if (!response.ok) return {state:'http', code:response.status};
+      return (await response.text()).trim() === 'SERVIDOR OK' ? {state:'ok'} : {state:'wrong'};
+    } catch (error) {
+      return {state:error?.name === 'AbortError' ? 'timeout' : 'unreadable'};
+    } finally { clearTimeout(timer); }
+  }
+  function interpretation(a,b) {
+    if (a.state === 'ok' && b.state === 'ok') return [
+      'Servidor acessível pelos dois endereços.',
+      'Se o aplicativo não abre, verifique a URL da lista ou a autenticação.'
+    ];
+    if (a.state !== 'ok' && b.state === 'ok') return [
+      'Problema específico no acesso ao domínio.',
+      'Possível problema de DNS, filtro da operadora, HTTPS ou regra de segurança do domínio. O teste sozinho não confirma bloqueio de DNS.'
+    ];
+    if (a.state === 'ok' && b.state !== 'ok') return [
+      'Domínio funcionando.',
+      'O acesso alternativo falhou. Confira se o workers.dev está ativo e corretamente configurado.'
+    ];
+    return [
+      'Não foi possível acessar o servidor.',
+      'Pode ser problema da operadora, da conexão com a Cloudflare ou do Worker. Este teste não determina a causa exata.'
+    ];
+  }
+  async function runDiagnostics() {
+    $('domain').className = $('worker').className = 'state unknown';
+    $('domain').textContent = 'Testando…';
+    $('worker').textContent = configured() ? 'Testando…' : 'Não configurado';
+    $('summary').textContent = '';
+    $('detail').textContent = '';
+    try {
+      // Os testes são executados pelo navegador do visitante, usando a rede dele.
+      // Mesmo sem configurar workers.dev, verificamos o domínio principal.
+      const workerConfigured = configured();
+      const [a,b] = await Promise.all([
+        probe(DOMAIN),
+        workerConfigured ? probe(WORKERS_DEV) : Promise.resolve(null)
+      ]);
+      show('domain',a);
+      if (!workerConfigured) {
+        $('worker').textContent = 'Não configurado';
+        $('summary').textContent = 'Falta configurar o endereço alternativo.';
+        $('detail').textContent = 'Informe o workers.dev real no arquivo HTML antes de publicar.';
+        return;
+      }
+      show('worker',b);
+      const [headline, detail] = interpretation(a,b);
+      $('summary').textContent = headline;
+      $('detail').textContent = detail;
+    } catch {
+      $('summary').textContent = 'Não foi possível concluir o teste.';
+    }
+  }
+  runDiagnostics();
 })();
 </script>
 </body>
