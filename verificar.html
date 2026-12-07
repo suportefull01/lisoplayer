@@ -18,8 +18,11 @@
     .line small{color:#bbcbdf;font-size:.84rem}
     .state{text-align:right;font-size:.9rem;font-weight:750;overflow-wrap:anywhere;max-width:55%}
     .ok{color:#9aebad}.fail{color:#ffc1ab}.unknown{color:#ffe3a1}
-    #summary{margin:16px 0 4px;font-weight:750;font-size:1rem}
-    #detail{font-size:.9rem;color:#c8d6e8;line-height:1.5;margin:8px 0 0}
+    #dns-tip{margin-top:16px;padding:15px 0 2px;line-height:1.5}
+    #dns-tip[hidden]{display:none}
+    #dns-tip p{margin:0 0 12px;font-size:.92rem;color:#e1e9f5}
+    .dns-row{display:flex;justify-content:space-between;gap:12px;padding:5px 0;font-size:.94rem}
+    .dns-row strong{color:#fff}
   </style>
 </head>
 <body>
@@ -27,8 +30,11 @@
   <section id="results" aria-live="polite">
     <div class="line"><span><strong>Com domínio</strong><small>maxstreamtv.top</small></span><span id="domain" class="state">—</span></div>
     <div class="line"><span><strong>Sem domínio</strong><small>workers.dev</small></span><span id="worker" class="state">—</span></div>
-    <p id="summary"></p>
-    <p id="detail"></p>
+    <div id="dns-tip" hidden>
+      <p>Falha no teste pela Cloudflare. Como tentativa, altere o DNS do dispositivo para o DNS da Cloudflare e teste novamente:</p>
+      <div class="dns-row"><span>DNS principal</span><strong>1.1.1.1</strong></div>
+      <div class="dns-row"><span>DNS secundário</span><strong>1.0.0.1</strong></div>
+    </div>
   </section>
 </main>
 <script>
@@ -44,12 +50,9 @@
   }
   function show(id, value) {
     const el = $(id);
-    el.textContent = value.state === 'ok' ? 'SERVIDOR OK'
-      : value.state === 'http' ? 'HTTP ' + value.code
-      : value.state === 'timeout' ? 'Sem resposta'
-      : value.state === 'wrong' ? 'Resposta inesperada'
-      : 'Não acessível';
-    el.className = 'state ' + (value.state === 'ok' ? 'ok' : value.state === 'http' || value.state === 'wrong' ? 'fail' : 'unknown');
+    const ok = value.state === 'ok';
+    el.textContent = ok ? 'OK' : 'Falha';
+    el.className = 'state ' + (ok ? 'ok' : 'fail');
   }
   async function probe(url) {
     const controller = new AbortController();
@@ -64,51 +67,28 @@
       return {state:error?.name === 'AbortError' ? 'timeout' : 'unreadable'};
     } finally { clearTimeout(timer); }
   }
-  function interpretation(a,b) {
-    if (a.state === 'ok' && b.state === 'ok') return [
-      'Servidor acessível pelos dois endereços.',
-      'Se o aplicativo não abre, verifique a URL da lista ou a autenticação.'
-    ];
-    if (a.state !== 'ok' && b.state === 'ok') return [
-      'Problema específico no acesso ao domínio.',
-      'Possível problema de DNS, filtro da operadora, HTTPS ou regra de segurança do domínio. O teste sozinho não confirma bloqueio de DNS.'
-    ];
-    if (a.state === 'ok' && b.state !== 'ok') return [
-      'Domínio funcionando.',
-      'O acesso alternativo falhou. Confira se o workers.dev está ativo e corretamente configurado.'
-    ];
-    return [
-      'Não foi possível acessar o servidor.',
-      'Pode ser problema da operadora, da conexão com a Cloudflare ou do Worker. Este teste não determina a causa exata.'
-    ];
-  }
   async function runDiagnostics() {
     $('domain').className = $('worker').className = 'state unknown';
     $('domain').textContent = 'Testando…';
-    $('worker').textContent = configured() ? 'Testando…' : 'Não configurado';
-    $('summary').textContent = '';
-    $('detail').textContent = '';
+    const workerConfigured = configured();
+    $('worker').textContent = workerConfigured ? 'Testando…' : 'Não configurado';
+    $('dns-tip').hidden = true;
     try {
-      // Os testes são executados pelo navegador do visitante, usando a rede dele.
-      // Mesmo sem configurar workers.dev, verificamos o domínio principal.
-      const workerConfigured = configured();
-      const [a,b] = await Promise.all([
+      // Ambas as consultas são feitas pelo próprio navegador, usando a rede do visitante.
+      const [a, b] = await Promise.all([
         probe(DOMAIN),
         workerConfigured ? probe(WORKERS_DEV) : Promise.resolve(null)
       ]);
-      show('domain',a);
-      if (!workerConfigured) {
-        $('worker').textContent = 'Não configurado';
-        $('summary').textContent = 'Falta configurar o endereço alternativo.';
-        $('detail').textContent = 'Informe o workers.dev real no arquivo HTML antes de publicar.';
-        return;
-      }
-      show('worker',b);
-      const [headline, detail] = interpretation(a,b);
-      $('summary').textContent = headline;
-      $('detail').textContent = detail;
+      show('domain', a);
+      if (!workerConfigured) return;
+      show('worker', b);
+      // Sugestão de teste, não confirmação de bloqueio de DNS ou pane regional.
+      $('dns-tip').hidden = b.state === 'ok';
     } catch {
-      $('summary').textContent = 'Não foi possível concluir o teste.';
+      $('domain').textContent = $('domain').textContent === 'Testando…' ? 'Falha' : $('domain').textContent;
+      if (workerConfigured) {
+        $('worker').textContent = $('worker').textContent === 'Testando…' ? 'Falha' : $('worker').textContent;
+      }
     }
   }
   runDiagnostics();
