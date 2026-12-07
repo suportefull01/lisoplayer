@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<meta name="referrer" content="no-referrer">
+<title>Verificar conexão — MaxStreamTV</title>
+<style>
+:root{font-family:system-ui,-apple-system,Segoe UI,Arial,sans-serif;color-scheme:dark}
+*{box-sizing:border-box}
+body{margin:0;background:#0d1624;color:#edf3fc;line-height:1.55}
+main{width:min(600px,100%);margin:auto;padding:25px 16px 50px}
+h1{font-size:1.75rem;line-height:1.2;margin:0 0 10px}
+h2{font-size:1.12rem;margin:0 0 14px}
+p{margin:0 0 12px}
+.small{font-size:.91rem;color:#bac9dd}
+.card{padding:20px;margin:15px 0;background:#17263d;border:1px solid #37516f;border-radius:14px}
+button{border:0;border-radius:9px;background:#69cbec;color:#091525;font-weight:700;font-size:1rem;padding:13px 17px;cursor:pointer}
+button.secondary{background:#2c4566;border:1px solid #526b8f;color:#edf3fc}
+button:disabled{cursor:wait;opacity:.55}
+.line{display:flex;justify-content:space-between;align-items:center;gap:15px;border-top:1px solid #34485f;padding:14px 0}
+.line:first-of-type{border-top:0}
+.line span:first-child{min-width:0;overflow-wrap:anywhere}
+.state{font-weight:700;max-width:46%;text-align:right}
+.ok{color:#94e9ae}.bad{color:#ffb7a4}.warn{color:#ffe09c}
+#result{font-size:1.05rem;font-weight:700}
+#technical{white-space:pre-wrap;overflow-wrap:anywhere;font:12px/1.55 ui-monospace,SFMono-Regular,Consolas,monospace}
+summary{cursor:pointer;font-weight:650}
+</style>
+</head>
+<body><main>
+<h1>Verificar conexão MaxStreamTV</h1>
+<p class="small">Este teste compara o acesso com e sem o domínio próprio, usando a internet deste celular.</p>
+<div class="card">
+<p><strong>Conecte ao Wi-Fi onde o aplicativo não funciona e desligue os dados móveis.</strong></p>
+<button id="start">Verificar servidor</button>
+<p id="setup" class="small" role="status"></p>
+</div>
+<div class="card" aria-live="polite">
+<h2>Resultados</h2>
+<div class="line"><span><strong>Com domínio</strong><br><span class="small">maxstreamtv.top</span></span><span id="domain" class="state">Não testado</span></div>
+<div class="line"><span><strong>Sem domínio próprio</strong><br><span class="small">workers.dev (Cloudflare)</span></span><span id="worker" class="state">Não testado</span></div>
+<p id="result">Clique em Verificar servidor.</p>
+<p id="explanation" class="small"></p>
+<button id="copy" class="secondary" disabled>Copiar resultado</button>
+<p id="copy-status" class="small"></p>
+</div>
+<details class="card"><summary>Ver detalhes técnicos</summary><pre id="technical">Sem testes.</pre></details>
+<p class="small"><strong>Importante:</strong> ambos os links usam a Cloudflare; o segundo apenas evita o domínio maxstreamtv.top. Uma falha não confirma sozinha bloqueio de DNS ou instabilidade regional. A página não pede usuário nem senha.</p>
+</main>
+<script>
+(()=>{'use strict';
+const DOMAIN='https://maxstreamtv.top/verificarservidor';
+// CONFIGURACAO: substitua apenas o endereco abaixo antes de publicar no GitHub Pages.
+const WORKERS_DEV='https://SEU-WORKER.SUA-CONTA.workers.dev/verificarservidor';
+const $=id=>document.getElementById(id);
+const configured=()=>/^https:\/\/[a-z0-9-]+\.[a-z0-9-]+\.workers\.dev\/verificarservidor\/?$/i.test(WORKERS_DEV) && !WORKERS_DEV.includes('SEU-WORKER');
+let report='';
+function printState(id,obj){const e=$(id);e.className='state '+(obj.state==='ok'?'ok':obj.state==='http'?'bad':'warn');e.textContent=obj.state==='ok'?'SERVIDOR OK':obj.state==='http'?'ERRO HTTP '+obj.code:obj.state==='wrong'?'Resposta inesperada':obj.state==='timeout'?'Sem resposta (tempo esgotado)':'Não foi possível confirmar';}
+async function probe(url){
+ const controller=new AbortController();const timer=setTimeout(()=>controller.abort(),10000);
+ try {
+   const response=await fetch(url+'?diag='+Date.now(),{method:'GET',mode:'cors',credentials:'omit',cache:'no-store',signal:controller.signal});
+   if(!response.ok)return{state:'http',code:response.status};
+   const body=(await response.text()).trim();
+   return body==='SERVIDOR OK'?{state:'ok'}:{state:'wrong'};
+ }catch(e){return{state:e?.name==='AbortError'?'timeout':'unreadable'};}
+ finally{clearTimeout(timer);}
+}
+function interpret(a,b){
+ if(a.state==='ok'&&b.state==='ok')return ['Servidor acessível pelos dois endereços','O Worker respondeu pelo domínio e por workers.dev neste Wi-Fi. Se o aplicativo falhar, investigar a URL da lista, autenticação, regras específicas da rota ou o aplicativo.'];
+ if(a.state!=='ok'&&b.state==='ok')return ['Problema específico no acesso ao domínio','O Worker respondeu em workers.dev, mas não pelo seu domínio. Investigue DNS do domínio, filtro da operadora, regras de segurança e configuração HTTPS. Isto não prova bloqueio de DNS.'];
+ if(a.state==='ok'&&b.state!=='ok')return ['Domínio acessível; endereço alternativo falhou','O MaxStreamTV respondeu pelo domínio. Verifique se o endereço workers.dev está correto, habilitado ou com restrições próprias.'];
+ return ['Ambos os acessos falharam ou não puderam ser confirmados','Pode existir problema de conexão, operadora, DNS, rota até a Cloudflare ou indisponibilidade do Worker. Se o navegador não conseguiu ler a resposta, a causa não pode ser determinada apenas por este teste.'];
+}
+async function run(){
+ if(!configured()){$('setup').textContent='O endereço workers.dev ainda não foi configurado pelo responsável.';return;}
+ $('start').disabled=true;$('copy').disabled=true;$('setup').textContent='Testando a partir deste aparelho…';
+ $('domain').textContent='Testando…';$('worker').textContent='Testando…';
+ try{
+   const [a,b]=await Promise.all([probe(DOMAIN),probe(WORKERS_DEV)]);
+   printState('domain',a);printState('worker',b);
+   const [title,explanation]=interpret(a,b);$('result').textContent=title;$('explanation').textContent=explanation;
+   report=['MAXSTREAMTV — TESTE DE CONEXÃO','Data/hora: '+new Date().toLocaleString('pt-BR'),
+     'Com domínio: '+$('domain').textContent,'workers.dev: '+$('worker').textContent,
+     'Resultado: '+title,'Detalhe: '+explanation,
+     'Aviso: este teste não confirma sozinho bloqueio de DNS ou instabilidade da Cloudflare.'].join('\n');
+   $('technical').textContent=report;$('copy').disabled=false;$('setup').textContent='Teste concluído neste dispositivo.';
+ }catch{$('result').textContent='Não foi possível concluir o teste.';}
+ finally{$('start').disabled=false;}
+}
+$('start').addEventListener('click',run);
+$('copy').addEventListener('click',async()=>{try{await navigator.clipboard.writeText(report);$('copy-status').textContent='Copiado! Envie o resultado ao responsável.';}catch{$('copy-status').textContent='Abra Ver detalhes técnicos e copie o texto manualmente.';}});
+if(!configured()){$('setup').textContent='Configuração pendente: definir o endereço real workers.dev antes de publicar.';}
+})();
+</script>
+</body>
+</html>
