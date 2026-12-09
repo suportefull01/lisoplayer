@@ -1,0 +1,5 @@
+/info
+  Access-Control-Allow-Origin: https://lisoplayer.pages.dev
+
+/dns
+  Access-Control-Allow-Origin: https://lisoplayer.pages.dev
